@@ -707,13 +707,12 @@ function rRevs(tipo){
   // Cargar estado de revisiones si aún no se ha hecho
   if(!window._revLoaded&&!window._revLoading)loadRevisionesPendientes();
   const clis=tipo==='uno'?uno():prog();
-  // Para 1a1: dar FB en nextRev; para Programa: dar FB en nextRev+1
+  // Para ambos tipos: revisión ocurre en nextRev (el cliente sube y damos FB esa misma semana)
   const esProg=tipo==='prog';
-  const conRev=clis.filter(c=>esProg ? c.semana===c.nextRev+1 : c.semana===c.nextRev);
+  const conRev=clis.filter(c=>c.semana===c.nextRev);
   const env=conRev.filter(c=>c.revDone),pend=conRev.filter(c=>!c.revDone);
-  // Próx sem: para Programa es cuando están en nextRev (suben revisión esta sem, FB la próxima)
-  // Para 1a1: clientes a 1 sem de su nextRev
-  const prox=esProg ? clis.filter(c=>c.semana===c.nextRev) : clis.filter(c=>c.nextRev-c.semana===1);
+  // Próx sem: clientes a 1 sem de su nextRev (semana=nextRev-1)
+  const prox=clis.filter(c=>c.nextRev-c.semana===1);
   const lbl=tipo==='uno'?'1:1':'Programa';
   let h=`<div class="kpig">
     <div class="kpi"><div class="kpi-ico" style="background:var(--rj2)">📋</div><div><div class="kpi-v" style="color:var(--rj)">${conRev.length}</div><div class="kpi-l">Esta semana — ${lbl}</div></div></div>
@@ -725,7 +724,7 @@ function rRevs(tipo){
   if(pend.length){
     h+=`<div class="card"><div class="ch"><h2>⏳ Pendientes (${pend.length})</h2></div>`;
     pend.forEach(c=>{
-      const semLabel=esProg?`S${c.nextRev+1} · esperando revisión de S${c.nextRev}`:`S${c.nextRev}`;
+      const semLabel=`S${c.nextRev}`;
       h+=`<div class="arow am" onclick="openC('${c.id}','resumen')">
         <div class="av" style="background:${gc(ciIdx(c))};width:26px;height:26px">${c.init}</div>
         <div style="flex:1"><b>${c.nom}</b> <span style="color:var(--t3);font-size:11.5px">${semLabel}</span></div>
@@ -748,7 +747,7 @@ function rRevs(tipo){
       const fechaRev=rev.fecha_subida
         ?new Date(rev.fecha_subida).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})
         :'—';
-      const semLabel=esProg?`S${c.nextRev+1}`:`S${c.nextRev}`;
+      const semLabel=`S${c.nextRev}`;
       h+=`<tr onclick="openC('${c.id}','revision')" style="cursor:pointer">
         <td><div style="display:flex;align-items:center;gap:8px"><div class="av" style="background:${gc(ciIdx(c))}">${c.init}</div>${c.nom}</div></td>
         <td style="font-size:11px;color:var(--t3);white-space:nowrap">${fechaRev}</td>
@@ -762,9 +761,7 @@ function rRevs(tipo){
   if(prox.length){
     h+=`<div class="card"><div class="ch"><h2>📅 La semana que viene</h2></div><div class="cb" style="display:flex;flex-wrap:wrap;gap:6px">`;
     prox.forEach(c=>{
-      // Para Programa: están en S{nextRev} subiendo revisión → la semana que viene daremos FB en S{nextRev+1}
-      // Para 1a1: tienen revisión en S{nextRev} la semana que viene
-      const badgeLabel=esProg?`${c.nom.split(' ')[0]} · S${c.nextRev}`:`${c.nom.split(' ')[0]} · S${c.nextRev}`;
+      const badgeLabel=`${c.nom.split(' ')[0]} · S${c.nextRev}`;
       h+=`<div class="badge baz" style="cursor:pointer" onclick="openC('${c.id}','resumen')">${badgeLabel}</div>`;
     });
     h+=`</div></div>`;
