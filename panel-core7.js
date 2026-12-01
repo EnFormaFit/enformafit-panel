@@ -711,40 +711,62 @@ function rRevs(tipo){
   const esProg=tipo==='prog';
   const conRev=clis.filter(c=>esProg ? c.semana===c.nextRev+1 : c.semana===c.nextRev);
   const env=conRev.filter(c=>c.revDone),pend=conRev.filter(c=>!c.revDone);
-  // Próx sem: para Programa es cuando están en nextRev (suben esta sem, FB la próxima)
+  // Próx sem: para Programa es cuando están en nextRev (suben revisión esta sem, FB la próxima)
+  // Para 1a1: clientes a 1 sem de su nextRev
   const prox=esProg ? clis.filter(c=>c.semana===c.nextRev) : clis.filter(c=>c.nextRev-c.semana===1);
   const lbl=tipo==='uno'?'1:1':'Programa';
   let h=`<div class="kpig">
     <div class="kpi"><div class="kpi-ico" style="background:var(--rj2)">📋</div><div><div class="kpi-v" style="color:var(--rj)">${conRev.length}</div><div class="kpi-l">Esta semana — ${lbl}</div></div></div>
-    <div class="kpi"><div class="kpi-ico" style="background:var(--vd2)">✅</div><div><div class="kpi-v" style="color:var(--vd)">${env.length}</div><div class="kpi-l">Recibidas</div></div></div>
     <div class="kpi"><div class="kpi-ico" style="background:var(--am2)">⏳</div><div><div class="kpi-v" style="color:var(--am)">${pend.length}</div><div class="kpi-l">Pendientes</div></div></div>
+    <div class="kpi"><div class="kpi-ico" style="background:var(--vd2)">✅</div><div><div class="kpi-v" style="color:var(--vd)">${env.length}</div><div class="kpi-l">Recibidas</div></div></div>
     <div class="kpi"><div class="kpi-ico" style="background:var(--az3)">📅</div><div><div class="kpi-v" style="color:var(--az2)">${prox.length}</div><div class="kpi-l">Próx. semana</div></div></div>
   </div>`;
+  // ── PENDIENTES: clientes que aún no han enviado la revisión ──
+  if(pend.length){
+    h+=`<div class="card"><div class="ch"><h2>⏳ Pendientes (${pend.length})</h2></div>`;
+    pend.forEach(c=>{
+      const semLabel=esProg?`S${c.nextRev+1} · esperando revisión de S${c.nextRev}`:`S${c.nextRev}`;
+      h+=`<div class="arow am" onclick="openC('${c.id}','resumen')">
+        <div class="av" style="background:${gc(ciIdx(c))};width:26px;height:26px">${c.init}</div>
+        <div style="flex:1"><b>${c.nom}</b> <span style="color:var(--t3);font-size:11.5px">${semLabel}</span></div>
+        <span style="font-size:12px;color:var(--az2)">Ver →</span>
+      </div>`;
+    });
+    h+=`</div>`;
+  }
+  // ── RECIBIDAS: clientes que ya enviaron, ordenadas por hora de envío ──
   if(env.length){
     const envOrdRev=[...env].sort((a,b)=>{
       const ta=a.revision?.fecha_subida?new Date(a.revision.fecha_subida).getTime():0;
       const tb=b.revision?.fecha_subida?new Date(b.revision.fecha_subida).getTime():0;
-      return ta-tb; // más antigua primero (orden de llegada)
+      return tb-ta; // más reciente primero
     });
-    h+=`<div class="card"><div class="ch"><h2>✅ Dar feedback</h2></div>`;
-    envOrdRev.forEach(c=>{h+=`<div style="display:flex;align-items:center;gap:11px;padding:11px 14px;border-bottom:1px solid var(--bor2);cursor:pointer" onclick="openC('${c.id}','revision')">
-      <div class="av" style="background:${gc(ciIdx(c))}">${c.init}</div>
-      <div style="flex:1"><div style="font-weight:700">${c.nom}</div><div style="font-size:11.5px;color:var(--t3)">S${c.semana}/${c.semTotal}</div></div>
-      <span class="badge bvd">Enviada</span><span style="font-size:12px;color:var(--az2);font-weight:700;margin-left:8px">Feedback →</span>
-    </div>`;});
-    h+=`</div>`;
+    h+=`<div class="card"><div class="ch"><h2>✅ Recibidas (${env.length})</h2></div>
+    <table class="tbl"><thead><tr><th>Cliente</th><th>Recibida</th><th>Semana</th><th></th></tr></thead><tbody>`;
+    envOrdRev.forEach(c=>{
+      const rev=c.revision||{};
+      const fechaRev=rev.fecha_subida
+        ?new Date(rev.fecha_subida).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})
+        :'—';
+      const semLabel=esProg?`S${c.nextRev+1}`:`S${c.nextRev}`;
+      h+=`<tr onclick="openC('${c.id}','revision')" style="cursor:pointer">
+        <td><div style="display:flex;align-items:center;gap:8px"><div class="av" style="background:${gc(ciIdx(c))}">${c.init}</div>${c.nom}</div></td>
+        <td style="font-size:11px;color:var(--t3);white-space:nowrap">${fechaRev}</td>
+        <td><span style="font-size:11px;font-weight:700;color:var(--az2)">${semLabel}</span></td>
+        <td><span style="font-size:12px;color:var(--az2);font-weight:700">Feedback →</span></td>
+      </tr>`;
+    });
+    h+=`</tbody></table></div>`;
   }
-  if(pend.length){
-    h+=`<div class="card"><div class="ch"><h2>⏳ Pendientes de enviar</h2></div>`;
-    pend.forEach(c=>{h+=`<div class="arow am" onclick="openC('${c.id}','resumen')">
-      <div class="dot dam"></div><div style="flex:1"><b>${c.nom}</b> <span style="color:var(--t3);font-size:11.5px">S${c.nextRev} esta semana</span></div>
-      <span style="font-size:12px;color:var(--az2)">Ver →</span>
-    </div>`;});
-    h+=`</div>`;
-  }
+  // ── LA SEMANA QUE VIENE: clientes con revisión próxima ──
   if(prox.length){
     h+=`<div class="card"><div class="ch"><h2>📅 La semana que viene</h2></div><div class="cb" style="display:flex;flex-wrap:wrap;gap:6px">`;
-    prox.forEach(c=>{h+=`<div class="badge baz" style="cursor:pointer" onclick="openC('${c.id}','resumen')">${c.nom.split(' ')[0]} · S${c.nextRev}</div>`;});
+    prox.forEach(c=>{
+      // Para Programa: están en S{nextRev} subiendo revisión → la semana que viene daremos FB en S{nextRev+1}
+      // Para 1a1: tienen revisión en S{nextRev} la semana que viene
+      const badgeLabel=esProg?`${c.nom.split(' ')[0]} · S${c.nextRev}`:`${c.nom.split(' ')[0]} · S${c.nextRev}`;
+      h+=`<div class="badge baz" style="cursor:pointer" onclick="openC('${c.id}','resumen')">${badgeLabel}</div>`;
+    });
     h+=`</div></div>`;
   }
   return h;
