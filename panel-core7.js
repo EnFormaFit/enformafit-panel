@@ -938,7 +938,7 @@ function renderBDEjercicios(){
       <input class="ci" value="${e.reps||''}" style="font-size:12px;text-align:center"
         onblur="bdSaveEj('${e.id}','reps',this.value)">
       <input class="ci" type="number" step="0.5" value="${e.rir??2}" style="font-size:12px;text-align:center"
-        onblur="bdSaveEj('${e.id}','rir',parseFloat(this.value)||2)">
+        onblur="bdSaveEj('${e.id}','rir',isNaN(parseFloat(this.value))?2:parseFloat(this.value))">
       <input class="ci" type="number" value="${e.rest||90}" style="font-size:12px;text-align:center"
         onblur="bdSaveEj('${e.id}','rest',parseInt(this.value)||90)">
       <input class="ci" value="${e.aclaraciones||''}" style="font-size:12px"
@@ -1051,9 +1051,11 @@ function bdEditarEjercicio(id){
 }
 
 function bdSaveEj(id, campo, valor){
+  const cur=_BD_EJERCICIOS&&_BD_EJERCICIOS.find(x=>String(x.id)===String(id));
+  if(cur&&String(cur[campo]??'')===String(valor))return; // sin cambios, no guardar
   apiCall('PATCH','/api/bd/ejercicios/'+id,{[campo]:valor})
-    .then(()=>{ _BD_EJERCICIOS=null; })
-    .catch(e=>toast('Error: '+e.message,'rj'));
+    .then(()=>{ if(cur)cur[campo]=valor; toast('Guardado ✓','vd'); })
+    .catch(e=>toast('No se guardó: '+e.message,'rj'));
 }
 
 function bdDelEj(id){
