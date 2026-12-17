@@ -706,7 +706,7 @@ function tRevision(c){
       onblur="guardarNotasEnt('${c.id}',this.value)">${c.notasRevision||''}</textarea>
   </div>`;
 
-  return`${statsH}${medsH}${chipsH}${fotosH}${respsH}${fbH}`;
+  return`${typeof llamCard==='function'?llamCard(c):''}${statsH}${medsH}${chipsH}${fotosH}${respsH}${fbH}`;
 }
 
 function uploadRevPhoto(cliId, rev, pose){

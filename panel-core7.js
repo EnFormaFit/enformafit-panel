@@ -702,10 +702,86 @@ function rCI(){
   return h;
 }
 
+// ═══ LLAMADAS DE REVISIÓN (GoHighLevel) ═══
+// Mostrar "Sin agendar" solo cuando el calendario esté abierto a los clientes (app: CAL_REV.todos=true).
+// Mientras esté cerrado, solo se muestran las llamadas que realmente existan.
+var LLAM_SIN_AGENDAR=false;
+window._llam={};          // cliente_id -> [llamadas]
+window._llamLoaded=false; window._llamLoading=false;
+function loadLlamadas(force){
+  if(window._llamLoading||(window._llamLoaded&&!force))return;
+  window._llamLoading=true;
+  apiCall('GET','/api/entreno/llamadas').then(function(rows){
+    window._llamLoading=false;window._llamLoaded=true;
+    var m={};(rows||[]).forEach(function(r){(m[r.cliente_id]=m[r.cliente_id]||[]).push(r);});
+    window._llam=m;
+    if(typeof render==='function')render();
+  }).catch(function(){window._llamLoading=false;window._llamLoaded=true;});
+}
+function llamAplica(c){return !!c&&c.tipo==='uno'&&c.entrenador==='gerard';}
+function llamFmt(iso){
+  if(!iso)return '—';
+  var d=new Date(iso);if(isNaN(d))return '—';
+  return d.toLocaleString('es-ES',{weekday:'short',day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'Europe/Madrid'});
+}
+// Llamada que importa ahora mismo: la agendada/realizada más próxima (desde hace 7 días), o si no, una cancelada reciente
+function llamDe(c){
+  var l=(window._llam&&window._llam[c.id])||[];if(!l.length)return null;
+  var now=Date.now(),t=function(x){return x.fecha_hora?new Date(x.fecha_hora).getTime():0;};
+  var vivas=l.filter(function(x){return(x.estado==='agendada'||x.estado==='realizada'||x.estado==='no_show')&&t(x)>=now-7*864e5;})
+             .sort(function(a,b){return t(a)-t(b);});
+  if(vivas.length)return vivas[0];
+  var canc=l.filter(function(x){return x.estado==='cancelada'&&(now-new Date(x.updated_at||x.created_at).getTime())<14*864e5;});
+  return canc.length?canc[0]:null;
+}
+function llamBadge(c){
+  if(!llamAplica(c))return '';
+  var l=llamDe(c);
+  if(!l)return LLAM_SIN_AGENDAR&&window._llamLoaded
+    ?'<span class="badge" style="background:var(--am2);color:var(--am);font-size:11px;white-space:nowrap">📞 Sin agendar</span>':'';
+  if(l.estado==='cancelada')return '<span class="badge" style="background:var(--rj2);color:var(--rj);font-size:11px;white-space:nowrap">📞 Cancelada</span>';
+  if(l.estado==='no_show')return '<span class="badge" style="background:var(--rj2);color:var(--rj);font-size:11px;white-space:nowrap">📞 No se presentó · '+llamFmt(l.fecha_hora)+'</span>';
+  if(l.estado==='realizada')return '<span class="badge" style="background:var(--vd2);color:var(--vd);font-size:11px;white-space:nowrap">📞 Hecha · '+llamFmt(l.fecha_hora)+'</span>';
+  return '<span class="badge" style="background:var(--vd2);color:var(--vd);font-size:11px;white-space:nowrap">📞 '+llamFmt(l.fecha_hora)+'</span>';
+}
+// Tarjeta para la pestaña Revisión del cliente
+function llamCard(c){
+  if(!llamAplica(c))return '';
+  if(!window._llamLoaded){loadLlamadas();return '';}
+  var l=llamDe(c);
+  if(!l&&!LLAM_SIN_AGENDAR)return '';
+  var tit,sub,col;
+  if(!l){tit='📞 Llamada de revisión: sin agendar';sub='El cliente aún no ha reservado hueco en el calendario.';col='var(--am)';}
+  else if(l.estado==='cancelada'){tit='📞 Llamada de revisión: cancelada';sub='El cliente canceló su reserva y no tiene otra.';col='var(--rj)';}
+  else if(l.estado==='no_show'){tit='📞 Llamada de revisión: no se presentó';sub=llamFmt(l.fecha_hora);col='var(--rj)';}
+  else if(l.estado==='realizada'){tit='📞 Llamada de revisión: hecha';sub=llamFmt(l.fecha_hora);col='var(--vd)';}
+  else{tit='📞 Llamada de revisión: '+llamFmt(l.fecha_hora);sub='Agendada por el cliente desde la app (10 min).';col='var(--vd)';}
+  return '<div style="border-left:4px solid '+col+';background:var(--bg);border-radius:8px;padding:10px 12px;margin-bottom:12px"><div style="font-weight:700;font-size:13px">'+tit+'</div><div style="font-size:12px;color:var(--t2)">'+sub+'</div></div>';
+}
+// Lista de próximas llamadas (arriba en Revisiones 1:1)
+function llamLista(){
+  var now=Date.now(),out=[];
+  uno().filter(llamAplica).forEach(function(c){
+    ((window._llam&&window._llam[c.id])||[]).forEach(function(l){
+      if(l.estado==='agendada'&&l.fecha_hora&&new Date(l.fecha_hora).getTime()>=now-864e5)out.push({c:c,l:l});
+    });
+  });
+  if(!out.length)return '';
+  out.sort(function(a,b){return new Date(a.l.fecha_hora)-new Date(b.l.fecha_hora);});
+  var h='<div class="card"><div class="ch"><h2>📞 Llamadas agendadas ('+out.length+')</h2></div>';
+  out.forEach(function(o){
+    h+='<div class="arow" onclick="openC(\''+o.c.id+'\',\'revision\')"><div class="av" style="background:'+gc(ciIdx(o.c))+';width:26px;height:26px">'+o.c.init+'</div>'
+      +'<div style="flex:1"><b>'+o.c.nom+'</b> <span style="color:var(--t3);font-size:11.5px">S'+o.c.nextRev+'</span></div>'
+      +'<span style="font-size:12px;font-weight:700;color:var(--vd)">'+llamFmt(o.l.fecha_hora)+'</span></div>';
+  });
+  return h+'</div>';
+}
+
 // ═══ REVISIONES ═══
 function rRevs(tipo){
   // Cargar estado de revisiones si aún no se ha hecho
   if(!window._revLoaded&&!window._revLoading)loadRevisionesPendientes();
+  if(tipo==='uno')loadLlamadas();
   const clis=tipo==='uno'?uno():prog();
   // Para ambos tipos: revisión ocurre en nextRev (el cliente sube y damos FB esa misma semana)
   const esProg=tipo==='prog';
@@ -720,6 +796,7 @@ function rRevs(tipo){
     <div class="kpi"><div class="kpi-ico" style="background:var(--vd2)">✅</div><div><div class="kpi-v" style="color:var(--vd)">${env.length}</div><div class="kpi-l">Recibidas</div></div></div>
     <div class="kpi"><div class="kpi-ico" style="background:var(--az3)">📅</div><div><div class="kpi-v" style="color:var(--az2)">${prox.length}</div><div class="kpi-l">Próx. semana</div></div></div>
   </div>`;
+  if(tipo==='uno')h+=llamLista();
   // ── PENDIENTES: clientes que aún no han enviado la revisión ──
   if(pend.length){
     h+=`<div class="card"><div class="ch"><h2>⏳ Pendientes (${pend.length})</h2></div>`;
@@ -728,6 +805,7 @@ function rRevs(tipo){
       h+=`<div class="arow am" onclick="openC('${c.id}','resumen')">
         <div class="av" style="background:${gc(ciIdx(c))};width:26px;height:26px">${c.init}</div>
         <div style="flex:1"><b>${c.nom}</b> <span style="color:var(--t3);font-size:11.5px">${semLabel}</span></div>
+        ${llamBadge(c)}
         <span style="font-size:12px;color:var(--az2)">Ver →</span>
       </div>`;
     });
@@ -751,7 +829,7 @@ function rRevs(tipo){
       h+=`<tr onclick="openC('${c.id}','revision')" style="cursor:pointer">
         <td><div style="display:flex;align-items:center;gap:8px"><div class="av" style="background:${gc(ciIdx(c))}">${c.init}</div>${c.nom}</div></td>
         <td style="font-size:11px;color:var(--t3);white-space:nowrap">${fechaRev}</td>
-        <td><span style="font-size:11px;font-weight:700;color:var(--az2)">${semLabel}</span></td>
+        <td><span style="font-size:11px;font-weight:700;color:var(--az2)">${semLabel}</span> ${llamBadge(c)}</td>
         <td><span style="font-size:12px;color:var(--az2);font-weight:700">Feedback →</span></td>
       </tr>`;
     });
@@ -762,7 +840,7 @@ function rRevs(tipo){
     h+=`<div class="card"><div class="ch"><h2>📅 La semana que viene</h2></div><div class="cb" style="display:flex;flex-wrap:wrap;gap:6px">`;
     prox.forEach(c=>{
       const badgeLabel=`${c.nom.split(' ')[0]} · S${c.nextRev}`;
-      h+=`<div class="badge baz" style="cursor:pointer" onclick="openC('${c.id}','resumen')">${badgeLabel}</div>`;
+      h+=`<div class="badge baz" style="cursor:pointer" onclick="openC('${c.id}','resumen')">${badgeLabel}</div>${llamBadge(c)}`;
     });
     h+=`</div></div>`;
   }
