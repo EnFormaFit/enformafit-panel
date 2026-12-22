@@ -537,7 +537,16 @@ function tRevision(c){
     const iniBl=bl.inicio||(isActivo?c.inicioBloque:null);
     posSemsBase.forEach((sem,pi)=>{
       // S0 de un bloque nuevo = duplicada de la última revisión del bloque anterior → sin columna
-      if(sem===0&&bi>0&&bl.rows.every(r=>r.semana!==0||s0Duplicada(r)))return;
+      if(sem===0&&bi>0){
+        let dup=bl.rows.every(r=>r.semana!==0||s0Duplicada(r));
+        if(!dup){ // también duplicada si sus fotos son las mismas que la última revisión del bloque anterior
+          const own=_getFotosCol(nb,0,isActivo),prevBl=bloquesVista[bi-1];
+          const prevF=_getFotosCol(prevBl.numero_bloque,Math.max.apply(null,posSemsBase),false);
+          const ks=Object.keys(own);
+          dup=!ks.length||ks.every(k=>own[k]===prevF[k]);
+        }
+        if(dup)return;
+      }
       const lbl=posLabels[pi]||('S'+sem);
       const isNext=isActivo&&sem===nextRev;
       allCols.push({nb,sem,label:lbl,col,isActivo,isNext,bi,fecha:revSabFmt(iniBl,sem)});
