@@ -470,6 +470,7 @@ function setTab(t){
             const _PM={frente:0,perfil_d:1,perfil_i:2,espalda:3};
             const _RI={'rev_0':0,'rev_1':1,'rev_2':2,'rev_3':3};
             rows.forEach(r=>{
+              if(s0Duplicada(r))return; // S0 heredada: ya se ve como última revisión del bloque anterior
               const nb=r.numero_bloque||1;
               const colKey='B'+nb+'·S'+r.semana; // clave única cross-bloque
               // Medidas
@@ -702,6 +703,26 @@ function rCI(){
   return h;
 }
 
+// ═══ Fechas de revisión y S0 duplicada ═══
+// Sábado de la semana 'sem' del bloque que empieza en 'inicio' (S0 = sábado anterior al inicio). Formato d/m.
+function revSabFmt(inicio,sem){
+  if(!inicio&&inicio!==0)return '';
+  var d=new Date(inicio);if(isNaN(d))return '';
+  d.setHours(12,0,0,0);
+  var dow=d.getDay();
+  if(sem===0){d.setDate(d.getDate()+(dow===0?-1:-(dow+1)));}
+  else{d.setDate(d.getDate()+(sem-1)*7);dow=d.getDay();d.setDate(d.getDate()+(6-dow+7)%7);}
+  return d.getDate()+'/'+(d.getMonth()+1);
+}
+// S0 de un bloque nuevo (>1) que solo repite la última revisión del bloque anterior (heredada) o está vacía: no se muestra
+function s0Duplicada(r){
+  if(!r||r.semana!==0||(r.numero_bloque||1)<=1)return false;
+  if(r.heredada)return true;
+  var o=function(v){if(!v)return false;if(typeof v==='string'){try{v=JSON.parse(v);}catch(e){return false;}}return v&&typeof v==='object'&&Object.values(v).some(function(x){return x!==null&&x!==undefined&&String(x).trim()!=='';});};
+  var fotos=(Array.isArray(r.fotos_urls)&&r.fotos_urls.some(Boolean))||o(r.fotos);
+  return !(fotos||o(r.medidas)||o(r.preguntas));
+}
+
 // ═══ LLAMADAS DE REVISIÓN (GoHighLevel) ═══
 // Mostrar "Sin agendar" solo cuando el calendario esté abierto a los clientes (app: CAL_REV.todos=true).
 // Mientras esté cerrado, solo se muestran las llamadas que realmente existan.
@@ -801,7 +822,7 @@ function rRevs(tipo){
   if(pend.length){
     h+=`<div class="card"><div class="ch"><h2>⏳ Pendientes (${pend.length})</h2></div>`;
     pend.forEach(c=>{
-      const semLabel=`S${c.nextRev}`;
+      const semLabel=`S${c.nextRev}`+(revSabFmt(c.inicioBloque,c.nextRev)?` · ${revSabFmt(c.inicioBloque,c.nextRev)}`:'');
       h+=`<div class="arow am" onclick="openC('${c.id}','resumen')">
         <div class="av" style="background:${gc(ciIdx(c))};width:26px;height:26px">${c.init}</div>
         <div style="flex:1"><b>${c.nom}</b> <span style="color:var(--t3);font-size:11.5px">${semLabel}</span></div>
@@ -825,7 +846,7 @@ function rRevs(tipo){
       const fechaRev=rev.fecha_subida
         ?new Date(rev.fecha_subida).toLocaleDateString('es-ES',{weekday:'short',day:'numeric',month:'numeric',hour:'2-digit',minute:'2-digit'})
         :'—';
-      const semLabel=`S${c.nextRev}`;
+      const semLabel=`S${c.nextRev}`+(revSabFmt(c.inicioBloque,c.nextRev)?` · ${revSabFmt(c.inicioBloque,c.nextRev)}`:'');
       h+=`<tr onclick="openC('${c.id}','revision')" style="cursor:pointer">
         <td><div style="display:flex;align-items:center;gap:8px"><div class="av" style="background:${gc(ciIdx(c))}">${c.init}</div>${c.nom}</div></td>
         <td style="font-size:11px;color:var(--t3);white-space:nowrap">${fechaRev}</td>
@@ -839,7 +860,7 @@ function rRevs(tipo){
   if(prox.length){
     h+=`<div class="card"><div class="ch"><h2>📅 La semana que viene</h2></div><div class="cb" style="display:flex;flex-wrap:wrap;gap:6px">`;
     prox.forEach(c=>{
-      const badgeLabel=`${c.nom.split(' ')[0]} · S${c.nextRev}`;
+      const badgeLabel=`${c.nom.split(' ')[0]} · S${c.nextRev}`+(revSabFmt(c.inicioBloque,c.nextRev)?` · ${revSabFmt(c.inicioBloque,c.nextRev)}`:'');
       h+=`<div class="badge baz" style="cursor:pointer" onclick="openC('${c.id}','resumen')">${badgeLabel}</div>${llamBadge(c)}`;
     });
     h+=`</div></div>`;

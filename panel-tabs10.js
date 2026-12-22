@@ -451,7 +451,7 @@ function tRevision(c){
   const bloqueMap={};
   allRows.forEach(r=>{
     const bn=r.numero_bloque||1;
-    if(!bloqueMap[bn])bloqueMap[bn]={numero_bloque:bn,estado:r.bloque_estado,rows:[]};
+    if(!bloqueMap[bn])bloqueMap[bn]={numero_bloque:bn,estado:r.bloque_estado,inicio:r.bloque_inicio,rows:[]};
     bloqueMap[bn].rows.push(r);
   });
   const bloques=Object.values(bloqueMap).sort((a,b)=>a.numero_bloque-b.numero_bloque);
@@ -484,7 +484,7 @@ function tRevision(c){
           color:${isSel?'#fff':posColors[pi]};
           font-size:12px;font-weight:700;cursor:pointer;
           opacity:${hayData||isNext?1:.45}">
-        ${lbl}${isNext?' ●':''}${hayData?'':isNext?'':' —'}
+        ${lbl}${isNext?' ●':''}${hayData?'':isNext?'':' —'}${revSabFmt(c.inicioBloque,semPos)?`<span style="font-weight:500;opacity:.85;margin-left:5px">S${semPos} · ${revSabFmt(c.inicioBloque,semPos)}</span>`:''}
       </button>`;
     }).join('')}
   </div>`;
@@ -534,10 +534,13 @@ function tRevision(c){
     const nb=bl.numero_bloque;
     const isActivo=bl.estado==='activo';
     const col=blqCols[bi%blqCols.length];
+    const iniBl=bl.inicio||(isActivo?c.inicioBloque:null);
     posSemsBase.forEach((sem,pi)=>{
+      // S0 de un bloque nuevo = duplicada de la última revisión del bloque anterior → sin columna
+      if(sem===0&&bi>0&&bl.rows.every(r=>r.semana!==0||s0Duplicada(r)))return;
       const lbl=posLabels[pi]||('S'+sem);
       const isNext=isActivo&&sem===nextRev;
-      allCols.push({nb,sem,label:lbl,col,isActivo,isNext,bi});
+      allCols.push({nb,sem,label:lbl,col,isActivo,isNext,bi,fecha:revSabFmt(iniBl,sem)});
     });
   });
 
@@ -592,6 +595,7 @@ function tRevision(c){
           return`<th style="width:${COL_W}px;text-align:center;padding:4px 2px 6px;vertical-align:bottom;${borderL}">
             ${newBloque?`<div style="font-size:9px;font-weight:700;color:${cl.col};margin-bottom:2px">B${cl.nb}${cl.isActivo?' ●':''}</div>`:'<div style="height:15px"></div>'}
             <div style="font-size:10px;font-weight:600;color:${cl.isNext?cl.col:'var(--t3)'};background:${cl.isNext?cl.col+'18':'transparent'};padding:2px 6px;border-radius:4px;display:inline-block">${cl.label}${cl.isNext?' ⬤':''}</div>
+            <div style="font-size:9.5px;color:var(--t3);margin-top:2px">S${cl.sem}${cl.fecha?' · '+cl.fecha:''}</div>
           </th>`;
         }).join('')}
       </tr></thead>
@@ -1051,6 +1055,7 @@ function loadMedidasCliente(cliId){
       // Reconstruir medidas, preguntas y fotos con claves B{nb}·S{sem}
       const medidas={}, fotosRev={};
       rows.forEach(function(rev){
+        if(s0Duplicada(rev))return; // S0 heredada: no se muestra
         const nb=rev.numero_bloque||1;
         const sem=rev.semana;
         const colKey='B'+nb+'·S'+sem;
