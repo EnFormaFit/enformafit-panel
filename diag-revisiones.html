@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diagnóstico de revisiones</title>
+<style>
+body{font-family:-apple-system,Segoe UI,sans-serif;margin:16px;color:#1a2540;max-width:980px}
+input,button{font-size:15px;padding:8px 10px;border-radius:8px;border:1px solid #bbb}
+button{background:#2E6DA4;color:#fff;border:0;cursor:pointer;margin-left:6px}
+table{border-collapse:collapse;width:100%;margin:10px 0 22px;font-size:13px}
+th,td{border:1px solid #ddd;padding:5px 7px;text-align:left}th{background:#f1f4f9}
+.h{background:#e8f7ec}.b2{background:#fff7e0}small{color:#666}
+</style></head><body>
+<h2>Diagnóstico de revisiones</h2>
+<p><small>Solo lectura. Usa la sesión del panel (tienes que haber iniciado sesión en el panel en este navegador).</small></p>
+<input id="q" placeholder="Nombre del cliente (ej: acuña)" size="28"> <button onclick="go()">Buscar</button>
+<button onclick="copiar()">Copiar resultado</button>
+<div id="out"></div>
+<script>
+var API='https://enformafit-backend-production.up.railway.app',TOKEN=localStorage.getItem('ef_token'),ROLE=localStorage.getItem('ef_role'),TXT='';
+async function api(p){var r=await fetch(API+p,{headers:{Authorization:'Bearer '+TOKEN}});if(!r.ok)throw new Error(p+' → '+r.status);return r.json();}
+function nk(v){if(!v)return 0;if(typeof v==='string'){try{v=JSON.parse(v);}catch(e){return 0;}}return v&&typeof v==='object'?Object.values(v).filter(function(x){return x!==null&&x!==''&&x!==undefined;}).length:0;}
+function nf(r){var a=Array.isArray(r.fotos_urls)?r.fotos_urls.filter(Boolean).length:0;return Math.max(a,nk(r.fotos));}
+async function go(){
+  var out=document.getElementById('out');TXT='';out.innerHTML='Buscando…';
+  if(!TOKEN){out.innerHTML='No hay sesión del panel en este navegador. Entra primero en el panel.';return;}
+  try{
+    var q=document.getElementById('q').value.trim().toLowerCase();
+    var cs=await api('/api/clientes?todos=1'+(ROLE==='ceo'?'&ceo=1':''));
+    cs=(cs.clientes||cs).filter(function(c){return (c.nombre||c.nom||'').toLowerCase().indexOf(q)>=0;}).slice(0,4);
+    if(!cs.length){out.innerHTML='Ningún cliente coincide.';return;}
+    var h='';
+    for(var i=0;i<cs.length;i++){
+      var c=cs[i];var rows=await api('/api/entreno/revisiones/'+c.id);
+      h+='<h3>'+(c.nombre||c.nom)+' <small>· '+(c.tipo||'')+' · entrenador '+(c.entrenador_id||'—')+'</small></h3>';
+      TXT+=(c.nombre||c.nom)+' | '+(c.tipo||'')+'\n';
+      h+='<table><tr><th>Bloque</th><th>Estado bloque</th><th>Semana</th><th>Heredada</th><th>Fotos</th><th>Medidas</th><th>Preguntas</th><th>Peso</th><th>Subida</th></tr>';
+      rows.forEach(function(r){
+        h+='<tr class="'+(r.heredada?'h':(r.numero_bloque>1?'b2':''))+'"><td>'+r.numero_bloque+'</td><td>'+r.bloque_estado+'</td><td>S'+r.semana+'</td><td>'+(r.heredada?'sí':'')+'</td><td>'+nf(r)+'</td><td>'+nk(r.medidas)+'</td><td>'+nk(r.preguntas)+'</td><td>'+(r.peso||'')+'</td><td>'+(r.fecha_subida||'').slice(0,10)+'</td></tr>';
+        TXT+='B'+r.numero_bloque+' '+r.bloque_estado+' S'+r.semana+(r.heredada?' HEREDADA':'')+' fotos='+nf(r)+' med='+nk(r.medidas)+' preg='+nk(r.preguntas)+' '+(r.fecha_subida||'').slice(0,10)+'\n';
+      });
+      h+='</table>';
+    }
+    out.innerHTML=h;
+  }catch(e){out.innerHTML='Error: '+e.message;}
+}
+function copiar(){navigator.clipboard.writeText(TXT||'(sin datos)');alert('Copiado');}
+document.getElementById('q').addEventListener('keydown',function(e){if(e.key==='Enter')go();});
+</script></body></html>
