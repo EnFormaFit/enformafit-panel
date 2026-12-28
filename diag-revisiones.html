@@ -38,6 +38,14 @@ async function go(){
         TXT+='B'+r.numero_bloque+' '+r.bloque_estado+' S'+r.semana+(r.heredada?' HEREDADA':'')+' fotos='+nf(r)+' med='+nk(r.medidas)+' preg='+nk(r.preguntas)+' '+(r.fecha_subida||'').slice(0,10)+'\n';
       });
       h+='</table>';
+      try{
+        var ev=await api('/api/entreno/cal-eventos/'+c.id);
+        h+='<b>Calendario (eventos de la app)</b><table><tr><th>Cuándo</th><th>S</th><th>Evento</th><th>Detalle</th><th>Versión</th></tr>';
+        TXT+='-- eventos calendario --\n';
+        ev.forEach(function(x){h+='<tr><td>'+new Date(x.created_at).toLocaleString('es-ES')+'</td><td>'+(x.semana==null?'':x.semana)+'</td><td>'+x.evento+'</td><td style="word-break:break-all">'+(x.detalle||'').replace(/</g,'&lt;')+'</td><td>'+(x.app_ver||'')+'</td></tr>';TXT+=x.created_at+' S'+x.semana+' '+x.evento+' '+(x.detalle||'')+' '+(x.app_ver||'')+'\n';});
+        if(!ev.length)h+='<tr><td colspan="5">Sin eventos (app antigua o aún no ha abierto el calendario)</td></tr>';
+        h+='</table>';
+      }catch(e){h+='<p><small>Eventos no disponibles: '+e.message+'</small></p>';}
     }
     out.innerHTML=h;
   }catch(e){out.innerHTML='Error: '+e.message;}
