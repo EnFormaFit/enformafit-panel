@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Contratos: lista para revisar</title>
+<style>body{font-family:-apple-system,Segoe UI,sans-serif;margin:16px;color:#1a2540;max-width:1000px}
+table{border-collapse:collapse;width:100%;font-size:13px}th,td{border:1px solid #ddd;padding:6px 8px;text-align:left;vertical-align:top}
+th{background:#f1f4f9}.ok{color:#16a34a}.rv{background:#fff7e0}button{font-size:15px;padding:8px 12px;border-radius:8px;border:0;background:#2E6DA4;color:#fff;cursor:pointer}</style></head><body>
+<h2>Contratos: clientes a revisar a mano</h2>
+<p><small>Solo lectura (solo CEO). Los datos se editan en la pestaña Editar de cada cliente → Contratación.</small></p>
+<button onclick="go()">Cargar</button> <button onclick="copiar()">Copiar lista</button>
+<div id="out"></div>
+<script>
+var API='https://enformafit-backend-production.up.railway.app',TOKEN=localStorage.getItem('ef_token'),TXT='';
+function fd(i){if(!i)return '—';var p=i.split('-');return p[2]+'/'+p[1]+'/'+p[0];}
+async function go(){
+  var o=document.getElementById('out');o.textContent='Cargando…';
+  try{
+    var r=await fetch(API+'/api/contratos/revision',{headers:{Authorization:'Bearer '+TOKEN}});
+    if(!r.ok)throw new Error(r.status+' (¿sesión del panel iniciada como CEO?)');
+    var l=await r.json();TXT='';
+    var h='<p><b>'+l.filter(function(x){return x.motivos.length;}).length+'</b> de '+l.length+' clientes necesitan revisión.</p><table><tr><th>Cliente</th><th>Tipo</th><th>Entrenador</th><th>Inicio deducido</th><th>Bloques</th><th>Qué revisar</th></tr>';
+    l.forEach(function(x){
+      h+='<tr class="'+(x.motivos.length?'rv':'')+'"><td>'+x.nombre+'</td><td>'+x.tipo+'</td><td>'+(x.entrenador_id||'—')+'</td><td>'+fd(x.inicio_efectivo)+'</td><td>'+x.n_bloques+'</td><td>'+(x.motivos.length?x.motivos.join('<br>'):'<span class="ok">✓ completo</span>')+'</td></tr>';
+      if(x.motivos.length)TXT+=x.nombre+' ('+x.tipo+', '+(x.entrenador_id||'sin entrenador')+'): '+x.motivos.join(' · ')+'\n';
+    });
+    o.innerHTML=h+'</table>';
+  }catch(e){o.textContent='Error: '+e.message;}
+}
+function copiar(){navigator.clipboard.writeText(TXT||'(vacío)');alert('Copiado');}
+</script></body></html>
