@@ -15,7 +15,7 @@
       if(c.semana_actual===0)return 'Contrato de <b>'+c.semanas_total+'</b> semanas · empieza el <b>'+fd(d.inicio_efectivo)+'</b>';
       return 'Semana <b>'+c.semana_actual+'</b> de <b>'+c.semanas_total+'</b> del contrato · quedan <b>'+c.semanas_restantes+'</b> · fin <b>'+fd(c.fin_contrato)+'</b>';
     }
-    return 'Programa · alta <b>'+fd(d.fecha_alta_programa)+'</b>'+(d.fecha_baja_programa?' · baja <b>'+fd(d.fecha_baja_programa)+'</b>':'');
+    return 'Programa · alta <b>'+fd(d.alta_efectiva)+'</b>'+(d.fecha_baja_programa?' · baja <b>'+fd(d.fecha_baja_programa)+'</b>':'');
   }
 
   function form(d,edit){
@@ -43,9 +43,10 @@
     }else{
       if(edit){
         h+='<div class="dato"><label>Fecha de alta</label><span><input id="ct-alta" class="dato-inp" type="date" value="'+esc(d.fecha_alta_programa||'')+'"></span></div>';
+        h+='<div style="font-size:11px;color:var(--t3);padding:2px 0 6px">Si la dejas vacía se usa la fecha de registro del cliente: <b>'+fd(d.alta_efectiva)+'</b>. La baja solo se rellena si se va.</div>';
         h+='<div class="dato"><label>Fecha de baja</label><span><input id="ct-baja" class="dato-inp" type="date" value="'+esc(d.fecha_baja_programa||'')+'"></span></div>';
       }else{
-        h+='<div class="dato"><label>Fecha de alta</label><span style="font-weight:700">'+fd(d.fecha_alta_programa)+'</span></div>';
+        h+='<div class="dato"><label>Fecha de alta</label><span style="font-weight:700">'+fd(d.alta_efectiva)+'</span> <span style="font-size:10px;color:var(--t3)">'+(d.alta_manual?'manual':'registro')+'</span></div>';
         h+='<div class="dato"><label>Fecha de baja</label><span style="font-weight:700">'+fd(d.fecha_baja_programa)+'</span></div>';
       }
     }
@@ -86,6 +87,15 @@
     }catch(e){toast('Error: '+(e.message||e),'rj');}
   };
 
+  // Tras crear un cliente nuevo: guarda las semanas contratadas elegidas en el formulario (solo CEO)
+  window.ctPostCrear=async function(resp,email,semanas){
+    try{
+      if(!semanas||!esCEO())return;
+      var id=resp&&(resp.cliente&&resp.cliente.id||resp.id);
+      if(!id)return;
+      await apiCall('PUT','/api/contratos/'+id,{semanas_contratadas:semanas,inicio_servicio:''});
+    }catch(e){console.warn('[contrato] no se pudo guardar las semanas del cliente nuevo',e.message);}
+  };
   function wrap(name,tag){
     var orig=window[name]; if(typeof orig!=='function'||orig.__ctWrapped)return;
     var f=function(c){

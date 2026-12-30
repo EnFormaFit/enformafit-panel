@@ -952,6 +952,7 @@ function rNuevo(){
       <div class="fg-item"><div class="flbl">Pasos/día</div><input class="finp" id="nc-pasos" type="number" placeholder="10000"></div>
       <div class="fg-item"><div class="flbl">Equipamiento</div><select class="finp" id="nc-equip"><option>Gimnasio completo</option><option>Casa con mancuernas, bandas y banco</option><option>Casa con mancuernas y bandas (sin banco)</option><option>Sin material</option></select></div>
       <div class="fg-item"><div class="flbl">Fecha inicio bloque</div><input class="finp" id="nc-inicio" type="date"></div>
+      <div class="fg-item"><div class="flbl">Semanas contratadas (solo 1:1)</div><select class="finp" id="nc-sem"><option value="">— Sin definir —</option><option value="12">12</option><option value="24">24</option><option value="52">52</option><option value="otro">Otro…</option></select><input class="finp" id="nc-sem-otro" type="number" min="1" max="200" placeholder="Nº de semanas" style="display:none;margin-top:6px"></div>
       <div class="fg-item full"><div class="flbl">Lesiones / molestias</div><textarea class="finp" id="nc-lesiones" rows="2" placeholder="Ninguna"></textarea></div>
       <div class="fg-item full"><div class="flbl">Intolerancias / alergias</div><textarea class="finp" id="nc-intol" rows="2" placeholder="Ninguna"></textarea></div>
       <div class="fg-item full"><div class="flbl">Notas adicionales</div><textarea class="finp" id="nc-notas" rows="2"></textarea></div>
@@ -962,10 +963,12 @@ function rNuevo(){
   `;
 }
 
+document.addEventListener('change',function(e){if(e.target&&e.target.id==='nc-sem'){var i=document.getElementById('nc-sem-otro');if(i)i.style.display=e.target.value==='otro'?'':'none';}});
 function crearCliente(){
   const g=id=>document.getElementById(id)?.value?.trim();
   const nom=g('nc-nom'),email=g('nc-email'),tipo=g('nc-tipo')||'uno';
   if(!nom||!email){toast('Nombre y email son obligatorios','rj');return;}
+  const _semSel=g('nc-sem'),_semCtr=tipo==='uno'?(_semSel==='otro'?g('nc-sem-otro'):_semSel):'';
   const peso=parseFloat(g('nc-peso'))||80;
   const obj=parseFloat(g('nc-obj'))||Math.round(peso*0.9);
   const dias=parseInt(g('nc-dias'))||4;
@@ -1010,6 +1013,7 @@ function crearCliente(){
       semanas_bloque:tipo==='uno'?13:14,
     }).then(async r=>{
       // After creating client, reload from BD so bloque exists and panel can save data
+      try{if(window.ctPostCrear)await window.ctPostCrear(r,email,_semCtr);}catch(_){}
       toast('✅ '+nom+' creado — cargando plan...','vd');
       await loadClientesFromAPI();
       toast('✅ '+nom+' listo para configurar','vd');
